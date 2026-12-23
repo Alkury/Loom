@@ -2858,7 +2858,7 @@ final class ImageLayer: LoomLayer {
             cache.set(k, nil)
             return nil
         }
-        let resolved = resolve(name, size: size, color: color, scale: scale, weight: k.weight, symbolSize: k.symbolSize, symbolRaster: k.symbolRaster, symbolsOnly: theme.symbolsOnly, hidesMissingSymbol: k.hidesMissingSymbol, original: k.original, icons: theme.icons)
+        let resolved = resolve(name, size: size, color: color, scale: scale, weight: k.weight, symbolSize: k.symbolSize, symbolRaster: k.symbolRaster, symbolsOnly: theme.symbolsOnly, hidesMissingSymbol: k.hidesMissingSymbol, original: k.original, icons: theme.iconSet)
         let image = k.gray ? resolved.image.map(LoomLinearGray.image) : resolved.image
         if resolved.found { cache.set(k, image) }
         return image
@@ -2866,7 +2866,7 @@ final class ImageLayer: LoomLayer {
 
     static func directlyTinted(_ name: String, key k: RenderKey, tint: CGColor, size: CGSize, scale: CGFloat, theme: LoomTheme) -> CGImage? {
         guard k.symbolSize > 0, !k.symbolFallback, LoomSymbolStyle.isAvailable(name), !LoomImageNames.isWatched(name), theme.icons?.contains(name) != true, theme.images?(name) == nil else { return nil }
-        return resolve(name, size: size, color: tint, scale: scale, weight: k.weight, symbolSize: k.symbolSize, symbolRaster: k.symbolRaster, symbolsOnly: theme.symbolsOnly, hidesMissingSymbol: k.hidesMissingSymbol, icons: theme.icons).image
+        return resolve(name, size: size, color: tint, scale: scale, weight: k.weight, symbolSize: k.symbolSize, symbolRaster: k.symbolRaster, symbolsOnly: theme.symbolsOnly, hidesMissingSymbol: k.hidesMissingSymbol, icons: theme.iconSet).image
     }
 
     static func ownTint(_ e: Element, theme: LoomTheme) -> CGColor? {
@@ -2952,7 +2952,7 @@ final class ImageLayer: LoomLayer {
             } else {
                 let themed = theme.images?(name).map { image in symbolFallback == nil ? image : ImageLayer.tinted(image, color) ?? image }
                 ImageLayer.noteThemed(name, themed != nil)
-                let resolved: (image: CGImage?, found: Bool) = themed.map { ($0, true) } ?? (!theme.symbolsOnly && LoomImageNames.isWatched(name) ? (nil, true) : ImageLayer.resolve(name, size: size, color: color, scale: scale, weight: k.weight, symbolSize: k.symbolSize, symbolRaster: k.symbolRaster, symbolsOnly: theme.symbolsOnly, hidesMissingSymbol: k.hidesMissingSymbol, original: k.original, icons: theme.icons))
+                let resolved: (image: CGImage?, found: Bool) = themed.map { ($0, true) } ?? (!theme.symbolsOnly && LoomImageNames.isWatched(name) ? (nil, true) : ImageLayer.resolve(name, size: size, color: color, scale: scale, weight: k.weight, symbolSize: k.symbolSize, symbolRaster: k.symbolRaster, symbolsOnly: theme.symbolsOnly, hidesMissingSymbol: k.hidesMissingSymbol, original: k.original, icons: theme.iconSet))
                 plain = resolved.image.map { image in k.gray ? LoomLinearGray.image(image) : image }.map { image in space.map { LoomRasterSpace.drawn(image, space: $0) } ?? image }.map { image in LoomImageTransform.nine(mode).flatMap { ImageLayer.nine(image, insets: $0, size: size, scale: scale) } ?? image }
                 found = resolved.found
                 if found { ImageLayer.cache.set(base, plain) }

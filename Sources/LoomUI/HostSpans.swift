@@ -21,19 +21,13 @@ public enum LoomTextMetrics {
     public static func setHostFonts(_ provider: HostFonts?, digits: HostFonts? = nil) {
         lock.lock()
         hostFonts = provider
+        LoomHostFonts.use(provider)
         hostDigitFonts = digits
         revision += 1
         frames = .init(limit: 256)
         fonts.removeAll(keepingCapacity: true)
         lock.unlock()
         LoomTextMeasure.setHostFont(provider, digits: digits)
-    }
-
-    static func hostFont(size: CGFloat, weight: LoomFontWeight) -> LoomFont? {
-        lock.lock()
-        let provider = hostFonts
-        lock.unlock()
-        return provider?(size, weight)
     }
 
     public static var fontsRevision: Int {

@@ -21,6 +21,10 @@ public final class LoomColor: Hashable {
 
     public static let black = LoomColor(red: 0, green: 0, blue: 0)
 
+    public var numberOfComponents: Int { 4 }
+    public var components: [CGFloat]? { [red, green, blue, alpha] }
+    public func copy(alpha: CGFloat) -> LoomColor? { LoomColor(red: red, green: green, blue: blue, alpha: alpha) }
+
     public static func == (lhs: LoomColor, rhs: LoomColor) -> Bool {
         lhs.red == rhs.red && lhs.green == rhs.green && lhs.blue == rhs.blue && lhs.alpha == rhs.alpha
     }

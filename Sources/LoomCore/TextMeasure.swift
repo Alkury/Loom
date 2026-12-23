@@ -100,6 +100,20 @@ public enum LoomTextMeasure {
                         width: ceil(ink.width * scale + 1) / scale, height: ceil(ink.height * scale + 1) / scale)
     }
 
+    public static func fontWeight(_ name: String) -> LoomFontWeight {
+        switch name {
+        case "ultraLight": return .ultraLight
+        case "thin": return .thin
+        case "light": return .light
+        case "medium": return .medium
+        case "semibold": return .semibold
+        case "bold": return .bold
+        case "heavy": return .heavy
+        case "black": return .black
+        default: return .regular
+        }
+    }
+
     #if canImport(AppKit) && canImport(CoreText)
     public struct FontKey: Hashable {
         public var size: CGFloat
@@ -399,20 +413,6 @@ public enum LoomTextMeasure {
             "ascender": .double(Double(font.ascender)), "descender": .double(Double(font.descender)), "leading": .double(Double(font.leading)),
             "capHeight": .double(Double(font.capHeight)), "xHeight": .double(Double(font.xHeight)),
         ])
-    }
-
-    public static func fontWeight(_ name: String) -> LoomFontWeight {
-        switch name {
-        case "ultraLight": return .ultraLight
-        case "thin": return .thin
-        case "light": return .light
-        case "medium": return .medium
-        case "semibold": return .semibold
-        case "bold": return .bold
-        case "heavy": return .heavy
-        case "black": return .black
-        default: return .regular
-        }
     }
 
     public static func glyphCount(_ text: String) -> Int? {
