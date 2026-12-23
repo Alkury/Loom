@@ -426,3 +426,29 @@ public extension LoomRevealMotion {
         layer.sublayers?.filter { $0.name == flashName }.forEach { $0.removeFromSuperlayer() }
     }
 }
+
+public extension LoomShimmerMotion {
+    var animation: CAAnimation {
+        let move = CABasicAnimation(keyPath: keyPath)
+        move.fromValue = 0
+        move.toValue = travel
+        move.duration = duration
+        move.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        move.isAdditive = true
+        let made: CAAnimation
+        if isStatic {
+            let cycle = CAAnimationGroup()
+            cycle.animations = [move]
+            cycle.duration = period
+            cycle.repeatCount = .infinity
+            made = cycle
+        } else {
+            move.fillMode = .forwards
+            move.repeatCount = .infinity
+            move.beginTime = Self.delay
+            made = move
+        }
+        made.isRemovedOnCompletion = false
+        return made
+    }
+}

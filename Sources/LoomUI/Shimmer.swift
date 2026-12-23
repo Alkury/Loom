@@ -96,13 +96,7 @@ enum LoomShimmer {
 
     static func animation(_ m: LoomShimmerMotion) -> LoomShimmerAnimation {
         if let hit = motions[m] { return hit }
-        let made = LoomShimmerAnimations.make(
-            vertical: m.vertical,
-            travel: m.travel,
-            duration: m.duration,
-            isStatic: m.isStatic,
-            groupDuration: LoomShimmerLayout.staticGroupDuration(m.duration)
-        )
+        let made = m.animation
         if motions.count >= 64 { motions.removeAll() }
         motions[m] = made
         return made

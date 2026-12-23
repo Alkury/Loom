@@ -48,6 +48,7 @@ public struct LoomShimmerSweep: Equatable {
 
 public struct LoomShimmerMotion: Hashable {
     public static let staticPeriod: Double = 2
+    public static let delay: Double = 1
     private static let curve = LoomTimingCurve(.named("easeOut"))
 
     public var travel: CGFloat
@@ -62,14 +63,17 @@ public struct LoomShimmerMotion: Hashable {
         self.vertical = vertical
     }
 
+    public var keyPath: String { vertical ? "position.y" : "position.x" }
+    public var period: Double { isStatic ? max(Self.staticPeriod, duration) : duration }
+
     public enum Moment: Equatable {
         case moving(CGFloat)
         case resting(Double)
     }
 
     public func moment(at time: Double) -> Moment {
-        let period = isStatic ? max(Self.staticPeriod, duration) : duration
-        let passed = (time - 1).truncatingRemainder(dividingBy: period), local = passed < 0 ? passed + period : passed
+        let period = self.period
+        let passed = (time - Self.delay).truncatingRemainder(dividingBy: period), local = passed < 0 ? passed + period : passed
         guard local < duration else { return .resting(period - local) }
         return .moving(travel * CGFloat(Self.curve.value(at: local / duration)))
     }

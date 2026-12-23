@@ -3,7 +3,6 @@ import LoomCore
 import LoomGeometry
 
 enum LoomShimmerLayout {
-    static let staticPeriod: Double = LoomShimmerMotion.staticPeriod
     static let bandThickness: CGFloat = 16
     static let cacheLimit = 16
     static let maxCornerPixels = 512
@@ -54,10 +53,6 @@ enum LoomShimmerLayout {
 
     static func effectiveScale(_ scale: CGFloat) -> CGFloat {
         max(1, scale)
-    }
-
-    static func staticGroupDuration(_ duration: Double) -> Double {
-        max(staticPeriod, duration)
     }
 
     static func evictFIFO<Key: Hashable, Value>(

@@ -39,13 +39,10 @@ final class ShimmerLayoutTests: XCTestCase {
         XCTAssertEqual(LoomShimmerLayout.gradientLocations, [0, 0.5, 1])
     }
 
-    func testScaleAndStaticPeriodFloors() {
+    func testScaleHasAFloor() {
         XCTAssertEqual(LoomShimmerLayout.effectiveScale(0), 1)
         XCTAssertEqual(LoomShimmerLayout.effectiveScale(-2), 1)
         XCTAssertEqual(LoomShimmerLayout.effectiveScale(2.5), 2.5)
-        XCTAssertEqual(LoomShimmerLayout.staticGroupDuration(0.5), 2)
-        XCTAssertEqual(LoomShimmerLayout.staticGroupDuration(2), 2)
-        XCTAssertEqual(LoomShimmerLayout.staticGroupDuration(3.4), 3.4)
     }
 
     func testEvictFIFOPreservesInsertionOrder() {

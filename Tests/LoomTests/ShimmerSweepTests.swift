@@ -35,4 +35,14 @@ final class ShimmerSweepTests: XCTestCase {
         XCTAssertEqual(still.moment(at: 2.75), .resting(0.25))
         XCTAssertEqual(still.moment(at: 3), .moving(0))
     }
+
+    func testAStaticSweepRepeatsAfterItsRestAndAMovingOneAtOnce() {
+        func period(_ duration: Double, isStatic: Bool) -> Double { LoomShimmerMotion(travel: 1, duration: duration, isStatic: isStatic, vertical: false).period }
+        XCTAssertEqual([0.5, 2, 3.4].map { period($0, isStatic: true) }, [2, 2, 3.4])
+        XCTAssertEqual([0.5, 2, 3.4].map { period($0, isStatic: false) }, [0.5, 2, 3.4])
+    }
+
+    func testASweepMovesAlongItsSide() {
+        XCTAssertEqual([false, true].map { LoomShimmerMotion(travel: 1, duration: 1, isStatic: false, vertical: $0).keyPath }, ["position.x", "position.y"])
+    }
 }
