@@ -60,6 +60,10 @@ if [[ "$name" == *.dll ]]; then
     fi
 else
     cp "$products/LoomDesktop" "$out/"
+    if [[ "$name" == *.so ]] && pkg-config --atleast-version=2.40 webkit2gtk-4.1; then
+        (cd ../webkit && cargo build --release --locked --bin loom-webkit)
+        cp "${CARGO_TARGET_DIR:-../webkit/target}/release/loom-webkit" "$out/"
+    fi
     tar -czf "$out.tar.gz" -C dist LoomDesktop
 fi
 echo "$out"

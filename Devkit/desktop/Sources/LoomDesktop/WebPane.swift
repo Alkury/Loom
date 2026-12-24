@@ -6,11 +6,24 @@ protocol PlacedPane: LoomHostView {
     func place(_ frame: CGRect, clip: CGRect, in window: UInt32)
     func unplace()
 }
+
+protocol PaintedPane: PlacedPane, LoomFocusObserver {
+    var picture: UInt32? { get }
+    var cursor: UInt32 { get }
+    func mouse(_ kind: UInt32, at point: CGPoint, button: UInt32, clicks: UInt32, modifiers: UInt32)
+    func scroll(at point: CGPoint, dx: Double, dy: Double, modifiers: UInt32)
+}
 #endif
 
-#if os(Windows) && LOOM_PLATFORM_SERVICES
+#if (os(Linux) || os(Windows)) && LOOM_PLATFORM_SERVICES
+import CLoomHost
+import LoomCore
 import PlatformServices
+#if os(Linux)
+import LinuxPortal
+#else
 import WindowsClipboard
+#endif
 
 final class WebPane: LoomHostView, HostWebPane, PlacedPane {
     weak var page: HostWebPage?
@@ -50,4 +63,14 @@ final class WebPane: LoomHostView, HostWebPane, PlacedPane {
         return PlatformBlockObservation { NotificationCenter.default.removeObserver(token) }
     }
 }
+
+#if os(Linux)
+extension WebPane: PaintedPane {
+    var picture: UInt32? { page?.picture }
+    var cursor: UInt32 { page?.cursor ?? 0 }
+    func focusChanged(_ focused: Bool) { page?.focus(focused) }
+    func mouse(_ kind: UInt32, at point: CGPoint, button: UInt32, clicks: UInt32, modifiers: UInt32) { page?.mouse(kind, at: point, button: button, clicks: clicks, modifiers: modifiers) }
+    func scroll(at point: CGPoint, dx: Double, dy: Double, modifiers: UInt32) { page?.scroll(at: point, dx: dx, dy: dy, modifiers: modifiers) }
+}
+#endif
 #endif
