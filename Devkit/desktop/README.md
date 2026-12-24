@@ -26,6 +26,12 @@ A document with `presentation = "modal"` or `"popover"` is a card over the scree
 
 Cards open and close with the motion of LoomUI: a modal rises and fades in, a popover only fades in, and both fade out. A closing card takes no clicks or keys. `--shot` draws every card at rest. The edge of a modal's header fades without a blur. Tab moves inside the opened document and doesn't reach its close button and primary button. `--fixture` draws the document alone, like `loom shot`.
 
+## Windows
+
+`emit("openWindow", "name", arguments)` opens `name.loom` from the same folder in a window of its own, by the same rules as `emit("open", …)`. `emit("close")` in it closes the window, and Escape closes only its cards. Each window has its own size, scale, keyboard focus, cards and accessibility tree. LoomDesktop ends when its last window is closed. `demo/windows.loom` shows it.
+
+A host calls `Desktop.openWindow(screen)`. Work that changes a screen of another window goes into `HostWindow.perform`, so that its requests for a frame, a title or a cursor reach that window. `--shot` and `--fixture` draw the first window only.
+
 ## Liquid Glass
 
 `.glass(...)`, `glassGroup`, `Segments(glassSize:)` and the lenses of `Toggle` and `StepSlider` are drawn by GPUI's renderer. `--glass gpui|flat` chooses, `LOOM_GLASS` is the same setting for a host, and the default is `gpui` where the renderer has effects, else the flat panel. The window answers whether it has effects when it draws a frame, so a GPU without compute shaders draws the flat panel. `--verbose` prints the choice. The demo is `demo/glass.loom`.

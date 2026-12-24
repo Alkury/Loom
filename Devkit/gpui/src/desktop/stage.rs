@@ -159,7 +159,7 @@ struct Frame {
 }
 
 #[derive(Default)]
-struct Stage {
+pub struct Stage {
     conics: conic::Cache,
     drawings: drawing::Drawings,
     layers: soft::Layers,
@@ -222,6 +222,10 @@ impl Drop for Scene {
 
 thread_local! {
     static STAGE: RefCell<Stage> = RefCell::default();
+}
+
+pub fn swap(kept: &mut Stage) {
+    STAGE.with_borrow_mut(|s| std::mem::swap(s, kept));
 }
 
 fn oversized_items(capacity: usize) -> bool {

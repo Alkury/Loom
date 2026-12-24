@@ -1,4 +1,4 @@
-use super::window::settle;
+use super::{panes, window::settle};
 use gpui::{
     App, Bounds, Div, FocusHandle, InputHandler, InteractiveElement, Pixels, Point, Stateful, UTF16Selection, Window, bounds,
     point, px, size,
@@ -84,6 +84,17 @@ thread_local! {
     static HOOKS: Cell<Option<Hooks>> = const { Cell::new(None) };
     static FIELD: RefCell<Field> = RefCell::default();
     static NATIVE: RefCell<Native> = RefCell::default();
+}
+
+#[derive(Default)]
+pub struct Kept {
+    field: Field,
+    native: Native,
+}
+
+pub fn swap(kept: &mut Kept) {
+    FIELD.with_borrow_mut(|f| std::mem::swap(f, &mut kept.field));
+    NATIVE.with_borrow_mut(|n| std::mem::swap(n, &mut kept.native));
 }
 
 pub fn range(start: u32, end: u32) -> Option<Range<usize>> {
@@ -255,6 +266,7 @@ impl Session {
     }
 
     fn apply(&self, kind: u32, range: Option<Range<usize>>, text: &str, selected: Option<Range<usize>>, window: &mut Window, cx: &mut App) {
+        panes::enter(window);
         if self.read(|_| ()).is_none() {
             return;
         }
