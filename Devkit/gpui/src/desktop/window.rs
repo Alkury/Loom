@@ -706,7 +706,7 @@ pub fn screen_view(window: &mut Window, cx: &mut Context<Screen>) -> Screen {
     pane_view(panes::free(), window, cx)
 }
 
-fn pane_view(pane: u32, window: &mut Window, cx: &mut Context<Screen>) -> Screen {
+pub(super) fn pane_view(pane: u32, window: &mut Window, cx: &mut Context<Screen>) -> Screen {
     panes::opened(pane, window);
     surface::opened();
     surface::set_visible(window.is_visible());
@@ -796,6 +796,22 @@ fn extent_of(width: f32, height: f32) -> gpui::Size<Pixels> {
     size(px(width.clamp(100., 8192.)), px(height.clamp(100., 8192.)))
 }
 
+pub(super) fn open_asked(cx: &mut App) {
+    for asked in panes::asked() {
+        let options = options(asked.title, extent_of(asked.width, asked.height), cx);
+        let made = cx.open_window(options, move |window, cx| cx.new(|cx| pane_view(asked.id, window, cx)));
+        cx.spawn(async move |cx| {
+            let made = made.await;
+            cx.update(|cx| match made {
+                Ok(_) => panes::close_asked(cx),
+                Err(_) => panes::failed(asked.id),
+            });
+            made.map(|_| ())
+        })
+        .detach_and_log_err(cx);
+    }
+}
+
 fn options(title: String, extent: gpui::Size<Pixels>, cx: &App) -> WindowOptions {
     WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, extent, cx))),
@@ -859,11 +875,7 @@ pub fn loom_host_run(
                     }
                     cx.update(|cx| {
                         panes::close_asked(cx);
-                        for asked in panes::asked() {
-                            let options = options(asked.title, extent_of(asked.width, asked.height), cx);
-                            let made = cx.open_window(options, move |window, cx| cx.new(|cx| pane_view(asked.id, window, cx)));
-                            made.detach_and_log_err(cx);
-                        }
+                        open_asked(cx);
                         for handle in panes::windows() {
                             let _ = handle.update(cx, |_, window, cx| {
                                 panes::enter(window);

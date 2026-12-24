@@ -258,7 +258,7 @@ pub fn replay(kind: u32, text: &str, selected: Option<Range<usize>>, window: &mu
     }
 }
 
-struct Session(u32);
+pub(super) struct Session(pub(super) u32);
 
 impl Session {
     fn read<T>(&self, f: impl FnOnce(&Field) -> T) -> Option<T> {
@@ -285,15 +285,18 @@ impl Session {
 }
 
 impl InputHandler for Session {
-    fn selected_text_range(&mut self, _: bool, _: &mut Window, _: &mut App) -> Option<UTF16Selection> {
+    fn selected_text_range(&mut self, _: bool, window: &mut Window, _: &mut App) -> Option<UTF16Selection> {
+        panes::enter(window);
         self.read(|f| UTF16Selection { range: f.anchor.min(f.caret)..f.anchor.max(f.caret), reversed: f.caret < f.anchor })
     }
 
-    fn marked_text_range(&mut self, _: &mut Window, _: &mut App) -> Option<Range<usize>> {
+    fn marked_text_range(&mut self, window: &mut Window, _: &mut App) -> Option<Range<usize>> {
+        panes::enter(window);
         self.read(|f| f.marked.clone()).flatten()
     }
 
-    fn text_for_range(&mut self, range: Range<usize>, adjusted: &mut Option<Range<usize>>, _: &mut Window, _: &mut App) -> Option<String> {
+    fn text_for_range(&mut self, range: Range<usize>, adjusted: &mut Option<Range<usize>>, window: &mut Window, _: &mut App) -> Option<String> {
+        panes::enter(window);
         let (found, text) = self.read(|f| (!f.secure).then(|| slice(&f.text, range))).flatten()?;
         *adjusted = Some(found);
         Some(text)
@@ -320,14 +323,16 @@ impl InputHandler for Session {
         self.apply(2, None, "", None, window, cx);
     }
 
-    fn bounds_for_range(&mut self, range: Range<usize>, _: &mut Window, _: &mut App) -> Option<Bounds<Pixels>> {
+    fn bounds_for_range(&mut self, range: Range<usize>, window: &mut Window, _: &mut App) -> Option<Bounds<Pixels>> {
+        panes::enter(window);
         let hooks = HOOKS.get()?;
         let (start, end) = ends(Some(range));
         let rect = (hooks.rect)(self.0, start, end);
         rect.found.then(|| bounds(point(px(rect.x), px(rect.y)), size(px(rect.w), px(rect.h))))
     }
 
-    fn character_index_for_point(&mut self, at: Point<Pixels>, _: &mut Window, _: &mut App) -> Option<usize> {
+    fn character_index_for_point(&mut self, at: Point<Pixels>, window: &mut Window, _: &mut App) -> Option<usize> {
+        panes::enter(window);
         let index = (HOOKS.get()?.index)(self.0, at.x.into(), at.y.into());
         (index != NONE).then_some(index as usize)
     }
@@ -336,11 +341,13 @@ impl InputHandler for Session {
         self.apply(3, Some(range), "", None, window, cx);
     }
 
-    fn text_length_utf16(&mut self, _: &mut Window, _: &mut App) -> Option<usize> {
+    fn text_length_utf16(&mut self, window: &mut Window, _: &mut App) -> Option<usize> {
+        panes::enter(window);
         self.read(|f| (!f.secure).then(|| f.text.encode_utf16().count())).flatten()
     }
 
-    fn accepts_text_input(&mut self, _: &mut Window, _: &mut App) -> bool {
+    fn accepts_text_input(&mut self, window: &mut Window, _: &mut App) -> bool {
+        panes::enter(window);
         self.read(|f| !f.secure).unwrap_or(false)
     }
 

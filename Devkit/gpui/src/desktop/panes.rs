@@ -66,6 +66,7 @@ thread_local! {
     static OPEN: RefCell<Vec<Pane>> = const { RefCell::new(Vec::new()) };
     static KEPT: RefCell<HashMap<u32, Kept>> = RefCell::default();
     static ASKED: RefCell<Vec<Asked>> = const { RefCell::new(Vec::new()) };
+    static OPENING: RefCell<Vec<u32>> = const { RefCell::new(Vec::new()) };
     static CLOSING: RefCell<Vec<u32>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -86,6 +87,7 @@ pub fn windows() -> Vec<AnyWindowHandle> {
 }
 
 pub fn opened(id: u32, window: &Window) {
+    OPENING.with_borrow_mut(|opening| opening.retain(|opening| *opening != id));
     let pane = Pane { id, window: window.window_handle(), active: false, visible: true, shielded: false };
     let first = OPEN.with_borrow_mut(|open| {
         open.push(pane);
@@ -119,9 +121,21 @@ pub fn closed(id: u32) {
             window::loom_host_shield(OPEN.with_borrow(|open| open.iter().any(|pane| pane.id == CURRENT.get() && pane.shielded)));
             window::loom_host_signal();
         }
-        if let Some(hooks) = HOOKS.get() {
-            (hooks.closed)(id);
-        }
+        gone(id);
+    }
+}
+
+pub fn failed(id: u32) {
+    OPENING.with_borrow_mut(|opening| opening.retain(|opening| *opening != id));
+    CLOSING.with_borrow_mut(|closing| closing.retain(|closing| *closing != id));
+    if !is_open(id) {
+        gone(id);
+    }
+}
+
+fn gone(id: u32) {
+    if let Some(hooks) = HOOKS.get() {
+        (hooks.closed)(id);
     }
 }
 
@@ -195,7 +209,9 @@ pub fn settle_others(cx: &mut App) {
 }
 
 pub fn asked() -> Vec<Asked> {
-    ASKED.with_borrow_mut(take)
+    let asked = ASKED.with_borrow_mut(take);
+    OPENING.with_borrow_mut(|opening| opening.extend(asked.iter().map(|asked| asked.id)));
+    asked
 }
 
 pub fn close_asked(cx: &mut App) {
@@ -203,6 +219,10 @@ pub fn close_asked(cx: &mut App) {
         let handle = OPEN.with_borrow(|open| open.iter().find(|pane| pane.id == id).map(|pane| pane.window));
         if let Some(handle) = handle {
             let _ = handle.update(cx, |_, window, _| window.remove_window());
+        } else if OPENING.with_borrow(|opening| opening.contains(&id)) {
+            CLOSING.with_borrow_mut(|closing| closing.push(id));
+        } else if ASKED.with_borrow_mut(|asked| asked.iter().position(|asked| asked.id == id).map(|at| asked.remove(at))).is_some() {
+            gone(id);
         }
     }
 }
@@ -220,7 +240,6 @@ pub fn loom_host_open_window(id: u32, title: char_p::Ref<'_>, width: f32, height
 
 #[ffi_export]
 pub fn loom_host_close_window(id: u32) {
-    ASKED.with_borrow_mut(|asked| asked.retain(|asked| asked.id != id));
     CLOSING.with_borrow_mut(|closing| closing.push(id));
     window::loom_host_signal();
 }
@@ -235,7 +254,7 @@ pub fn loom_host_select_window(id: u32) -> u32 {
 #[cfg(all(test, feature = "capture"))]
 mod tests {
     use super::*;
-    use gpui::{AppContext, Keystroke, MouseMoveEvent, PlatformInput, TestAppContext, TestDispatcher, point, px, size};
+    use gpui::{AppContext, InputHandler, Keystroke, MouseMoveEvent, PlatformInput, TestAppContext, TestDispatcher, point, px, size};
 
     #[derive(Debug, PartialEq)]
     enum Got {
@@ -358,6 +377,87 @@ mod tests {
             let texts = GOT.take().into_iter().filter(|got| matches!(got, Got::Text(..))).collect::<Vec<_>>();
             assert_eq!(texts, [Got::Text(1, 0), Got::Text(0, 4)]);
             assert!(field::active());
+        });
+    }
+
+    #[test]
+    fn a_field_is_asked_in_its_window_after_another_one_drew() {
+        two(|cx, first, second| {
+            loom_host_select_window(0);
+            field::loom_host_field(4, c"abc".into(), false, 1, 2, 0, 1, 0., 0., 1., 16.);
+            cx.update_window(first, |_, window, cx| window::settle(window, cx)).unwrap();
+            let asks: [fn(&mut field::Session, &mut Window, &mut App) -> bool; 7] = [
+                |field, window, cx| field.accepts_text_input(window, cx),
+                |field, window, cx| field.selected_text_range(false, window, cx).is_some_and(|found| found.range == (1..2)),
+                |field, window, cx| field.marked_text_range(window, cx) == Some(0..1),
+                |field, window, cx| field.text_for_range(0..2, &mut None, window, cx).as_deref() == Some("ab"),
+                |field, window, cx| field.text_length_utf16(window, cx) == Some(3),
+                |field, window, cx| field.bounds_for_range(0..1, window, cx).is_none() && current() == 0,
+                |field, window, cx| field.character_index_for_point(point(px(1.), px(1.)), window, cx).is_none() && current() == 0,
+            ];
+            for (index, ask) in asks.into_iter().enumerate() {
+                draw(cx, second);
+                assert_eq!(current(), 1);
+                assert!(cx.update_window(first, |_, window, cx| ask(&mut field::Session(4), window, cx)).unwrap(), "{index}");
+            }
+        });
+    }
+
+    #[test]
+    fn a_window_closed_before_it_opens_is_reported_and_stays_closed() {
+        two(|cx, _, _| {
+            loom_host_open_window(7, c"Late".into(), 200., 100.);
+            loom_host_close_window(7);
+            cx.update(|cx| {
+                close_asked(cx);
+                window::open_asked(cx);
+            });
+            cx.run_until_parked();
+            assert_eq!(GOT.take(), [Got::Closed(7)]);
+            assert_eq!(windows().len(), 2);
+        });
+    }
+
+    #[test]
+    fn a_window_closed_while_it_opens_closes_once_it_is_open() {
+        two(|cx, _, _| {
+            loom_host_open_window(7, c"Late".into(), 200., 100.);
+            asked();
+            loom_host_close_window(7);
+            cx.update(close_asked);
+            assert!(GOT.take().is_empty());
+            let late: AnyWindowHandle = cx.open_window(size(px(200.), px(100.)), |window, cx| window::pane_view(7, window, cx)).into();
+            assert!(is_open(7));
+            cx.update(close_asked);
+            cx.run_until_parked();
+            assert!(GOT.take().contains(&Got::Closed(7)));
+            assert!(!is_open(7) && !windows().contains(&late));
+        });
+    }
+
+    #[test]
+    fn a_window_closed_right_after_it_was_asked_for_leaves_nothing() {
+        two(|cx, _, _| {
+            loom_host_open_window(7, c"Late".into(), 200., 100.);
+            cx.update(window::open_asked);
+            loom_host_close_window(7);
+            cx.update(close_asked);
+            cx.run_until_parked();
+            assert_eq!(GOT.take().iter().filter(|got| **got == Got::Closed(7)).count(), 1);
+            assert_eq!(windows().len(), 2);
+            assert!(OPENING.with_borrow(Vec::is_empty) && CLOSING.with_borrow(Vec::is_empty));
+        });
+    }
+
+    #[test]
+    fn a_window_that_fails_to_open_is_reported() {
+        two(|_, _, _| {
+            loom_host_open_window(7, c"Late".into(), 200., 100.);
+            asked();
+            loom_host_close_window(7);
+            failed(7);
+            assert_eq!(GOT.take(), [Got::Closed(7)]);
+            assert!(OPENING.with_borrow(Vec::is_empty) && CLOSING.with_borrow(Vec::is_empty));
         });
     }
 
