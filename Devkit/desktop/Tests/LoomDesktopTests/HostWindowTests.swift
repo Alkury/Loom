@@ -17,6 +17,7 @@ final class HostWindowTests: XCTestCase {
         VStack(alignment: .leading) {
             Button("Open") { emit("openWindow", "second", ["name": name]) }.id("open")
             Button("Count") { count += 1 }.id("count")
+            if count > 0 { Rect().frame(width: 20, height: 20).flightTarget("box", hold: 5) }
         }
         """#)
         try write("second", #"""
@@ -28,6 +29,8 @@ final class HostWindowTests: XCTestCase {
             Button("Count") { count += 1 }.id("count")
             Button("Modal") { emit("open", "card") }.id("modal")
             Button("Close") { emit("close") }.id("close")
+            Button("Fly") { emit("launchFlight", "box", ["timeout": 9]) }.id("fly").flightSource("box")
+            if count > 0 { Rect().frame(width: 20, height: 20).flightTarget("box", hold: 5) }
         }
         """#)
         try write("card", #"""
@@ -131,6 +134,47 @@ final class HostWindowTests: XCTestCase {
         XCTAssertFalse(Desktop.close())
         XCTAssertEqual(Desktop.layers.count, 1)
         XCTAssertTrue(Desktop.windows[second.id] === second)
+    }
+
+    func testAViewFliesOnlyInsideItsWindow() throws {
+        let second = try open()
+        try second.perform { try tap("fly") }
+        XCTAssertEqual(second.screen?.isFlightPending("box"), true)
+        try tap("count")
+        XCTAssertNil(Desktop.main.flights)
+        XCTAssertEqual(second.screen?.isFlightPending("box"), true)
+        try second.perform { try tap("count") }
+        XCTAssertEqual(second.screen?.isFlightLanding("box"), true)
+        XCTAssertNil(Desktop.main.flights)
+    }
+
+    func testAWindowThatClosesEndsItsFlights() throws {
+        for lands in [false, true] {
+            let second = try open(), screen = try XCTUnwrap(second.screen)
+            try second.perform {
+                try tap("fly")
+                if lands { try tap("count") }
+            }
+            let flights = try XCTUnwrap(second.flights)
+            XCTAssertFalse(flights.isIdle)
+            second.ended()
+            Desktop.windows[second.id] = nil
+            XCTAssertTrue(flights.isIdle)
+            XCTAssertTrue(flights.held.isEmpty)
+            XCTAssertNil(flights.next)
+            XCTAssertFalse(screen.isFlightPending("box") || screen.isFlightLanding("box"))
+            XCTAssertTrue(second.shown.isEmpty)
+        }
+    }
+
+    func testALateEventOfADocumentReachesItsOwnWindow() throws {
+        let second = try open(), document = try XCTUnwrap(second.layers.first?.document)
+        XCTAssertEqual(document.emitted?("launchFlight", [.string("box")]), true)
+        XCTAssertEqual(second.screen?.isFlightPending("box"), true)
+        XCTAssertEqual(document.emitted?("open", [.string("card")]), true)
+        XCTAssertEqual(second.layers.count, 2)
+        XCTAssertEqual(Desktop.layers.count, 1)
+        XCTAssertTrue(Desktop.window === Desktop.main)
     }
 
     func testAFailedDocumentOpensNoWindow() throws {

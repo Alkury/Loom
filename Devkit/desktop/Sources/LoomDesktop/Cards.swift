@@ -389,12 +389,14 @@ extension Desktop {
         document.returned = { [weak document] in _ = document.map(accept) }
         document.emitted = { [weak document] name, args in
             guard let document else { return false }
-            switch name {
-            case "open": return open(args, from: document) { try show($0, from: document) }
-            case "openWindow": return open(args, from: document) { _ = try openWindow($0) }
-            case "close": return close(document) || closeWindow(of: document)
-            case "launchFlight": return document.launchFlight(args)
-            default: return false
+            return window(of: document).perform {
+                switch name {
+                case "open": return open(args, from: document) { try show($0, from: document) }
+                case "openWindow": return open(args, from: document) { _ = try openWindow($0) }
+                case "close": return close(document) || closeWindow(of: document)
+                case "launchFlight": return document.launchFlight(args)
+                default: return false
+                }
             }
         }
     }

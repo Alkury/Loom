@@ -19,6 +19,7 @@ final class HostWindow {
 
     init(id: UInt32) { self.id = id }
 
+    var flights: Flights? { screen?.flights }
     var shown: [Screen] { ([screen] + layers.flatMap { [$0.screen, $0.document] }).compactMap { $0 } }
 
     func perform<T>(_ work: () throws -> T) rethrows -> T {
@@ -36,8 +37,9 @@ final class HostWindow {
         loom_host_close_window(id)
     }
 
-    fileprivate func ended() {
+    func ended() {
         PointerLock.end(in: self)
+        flights?.end()
         for layer in layers.reversed() {
             layer.screen.makeWay()
             layer.document.unfocus()
@@ -69,6 +71,8 @@ extension Desktop {
         get { window.size }
         set { window.size = newValue }
     }
+
+    static func window(of document: Screen) -> HostWindow { windows.values.first { $0.shown.contains { $0 === document } } ?? window }
 
     @discardableResult
     static func openWindow(_ document: Screen) throws -> HostWindow {
